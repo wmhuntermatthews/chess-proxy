@@ -7,7 +7,7 @@ app.use(cors());
 
 app.get("/chess/*path", async (req, res) => {
   try {
-    const url = `https://api.chess.com/pub/${req.params.path}`;
+const url = `https://api.chess.com/pub/${[].concat(req.params.path).join('/')}`;
     const data = await fetch(url, {
       headers: { "User-Agent": "ChessLens/1.0" }
     });
