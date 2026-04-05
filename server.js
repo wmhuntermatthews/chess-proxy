@@ -1,6 +1,7 @@
 const express = require("express");
 const cors = require("cors");
 const fetch = require("node-fetch");
+const path = require("path");
 const app = express();
 
 app.use(cors());
@@ -19,5 +20,6 @@ const url = `https://api.chess.com/pub/${[].concat(req.params.path).join('/')}`;
 });
 
 const PORT = process.env.PORT || 3001;
+app.get("/", (req, res) => res.sendFile(path.join(__dirname, "index.html")));
 app.listen(PORT, () => console.log(`✅ Proxy running on port ${PORT}`));
 

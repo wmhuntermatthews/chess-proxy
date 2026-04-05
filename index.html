@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ChessLens</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #1a1d2e; color: #e8e8e8; font-family: Inter, system-ui, sans-serif; min-height: 100vh; padding: 28px 20px 60px; }
+.header { text-align: center; margin-bottom: 28px; }
+.header h1 { font-size: 30px; font-weight: 800; letter-spacing: -0.5px; }
+.header h1 span { color: #81b64c; }
+.header p { color: #9a9ab0; font-size: 14px; margin-top: 4px; }
+.search { display: flex; gap: 10px; max-width: 500px; margin: 0 auto 32px; }
+.search input { flex: 1; background: #242740; border: 1px solid #ffffff12; border-radius: 10px; padding: 12px 16px; color: #e8e8e8; font-size: 15px; outline: none; }
+.search input::placeholder { color: #9a9ab0; }
+.search button { background: #81b64c; color: #fff; border: none; border-radius: 10px; padding: 12px 24px; font-size: 15px; font-weight: 600; cursor: pointer; }
+.search button:disabled { opacity: 0.7; cursor: not-allowed; }
+.error-box { background: #e05c4b18; border: 1px solid #e05c4b44; border-radius: 10px; padding: 12px 16px; color: #e05c4b; max-width: 600px; margin: 0 auto 24px; text-align: center; font-size: 13px; }
+.loading { text-align: center; color: #9a9ab0; margin-top: 60px; }
+.loading .icon { font-size: 36px; margin-bottom: 14px; }
+.loading .msg { font-size: 14px; }
+.loading .sub { font-size: 12px; margin-top: 8px; color: #9a9ab066; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+.pulse { animation: pulse 1.5s ease-in-out infinite; display: inline-block; }
+.dashboard { max-width: 920px; margin: 0 auto; }
+.cards { display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+.card { background: #242740; border-radius: 12px; padding: 16px 20px; flex: 1; min-width: 130px; }
+.card.profile-card { display: flex; align-items: center; gap: 14px; min-width: 220px; flex: 0 0 auto; }
+.card label { color: #9a9ab0; font-size: 11px; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 1px; display: block; }
+.val { font-size: 26px; font-weight: 700; line-height: 1; }
+.sub { color: #9a9ab0; font-size: 12px; margin-top: 5px; }
+.green { color: #81b64c; } .red { color: #e05c4b; } .gray { color: #888; }
+.avatar { width: 52px; height: 52px; border-radius: 50%; border: 2px solid #81b64c; flex-shrink: 0; }
+.avatar-ph { width: 52px; height: 52px; border-radius: 50%; background: #81b64c33; display: flex; align-items: center; justify-content: center; font-size: 24px; flex-shrink: 0; }
+.pname { font-weight: 700; font-size: 16px; }
+.ptitle { background: #81b64c33; color: #81b64c; font-size: 11px; padding: 2px 6px; border-radius: 4px; font-weight: 700; display: inline-block; margin-top: 3px; }
+.pmeta { color: #9a9ab0; font-size: 12px; margin-top: 5px; }
+.tabs { display: flex; gap: 4px; margin-bottom: 16px; background: #242740; border-radius: 10px; padding: 4px; width: fit-content; flex-wrap: wrap; }
+.tabs button { background: transparent; color: #9a9ab0; border: none; border-radius: 8px; padding: 8px 15px; cursor: pointer; font-size: 13px; transition: all .15s; white-space: nowrap; }
+.tabs button.active { background: #81b64c; color: #fff; font-weight: 600; }
+.panel { background: #242740; border-radius: 12px; padding: 20px; display: none; }
+.panel.active { display: block; }
+.panel-title { font-weight: 600; font-size: 15px; margin-bottom: 16px; }
+.chart-wrap { position: relative; height: 240px; margin-bottom: 10px; }
+.legend { display: flex; gap: 18px; justify-content: center; margin-top: 10px; }
+.legend span { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #9a9ab0; }
+.ldot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.streaks { display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
+.streak-card { background: #1a1d2e; border-radius: 10px; padding: 14px 18px; flex: 1; min-width: 160px; }
+.streak-label { color: #9a9ab0; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+.streak-val { font-size: 20px; font-weight: 700; }
+.streak-dates { color: #9a9ab0; font-size: 11px; margin-top: 4px; }
+.games-list { display: flex; flex-direction: column; gap: 2px; }
+.game-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 8px; gap: 12px; }
+.game-row:nth-child(odd) { background: #ffffff06; }
+.game-left { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+.game-vs { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game-meta { font-size: 11px; color: #9a9ab0; }
+.game-right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+.game-rating { font-size: 13px; color: #9a9ab0; white-space: nowrap; }
+.game-rating strong { color: #e8e8e8; font-weight: 600; }
+.badge { border-radius: 6px; padding: 2px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.badge.win { background: #81b64c22; color: #81b64c; border: 1px solid #81b64c44; }
+.badge.loss { background: #e05c4b22; color: #e05c4b; border: 1px solid #e05c4b44; }
+.badge.draw { background: #88888822; color: #888; border: 1px solid #88888844; }
+.open-section { margin-bottom: 28px; }
+.open-section h3 { font-size: 12px; font-weight: 600; color: #9a9ab0; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
+.open-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.open-table th { color: #9a9ab0; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 500; padding: 6px 10px; text-align: left; border-bottom: 1px solid #ffffff10; }
+.open-table th:not(:first-child) { text-align: center; }
+.open-table td { padding: 8px 10px; border-bottom: 1px solid #ffffff06; vertical-align: middle; }
+.open-table td:not(:first-child) { text-align: center; }
+.open-table tr:last-child td { border-bottom: none; }
+.open-name { font-weight: 500; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wr-pill { border-radius: 4px; padding: 2px 8px; font-size: 12px; font-weight: 600; display: inline-block; }
+.time-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+@media (max-width: 620px) { .time-grid { grid-template-columns: 1fr; } }
+.time-section { background: #1a1d2e; border-radius: 10px; padding: 16px; }
+.time-section h3 { font-size: 12px; color: #9a9ab0; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; font-weight: 600; }
+.time-chart-wrap { height: 200px; position: relative; }
+.time-summary { display: flex; gap: 12px; flex-wrap: wrap; }
+.time-stat { background: #1a1d2e; border-radius: 8px; padding: 10px 14px; flex: 1; min-width: 120px; }
+.time-stat-label { font-size: 11px; color: #9a9ab0; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+.time-stat-val { font-size: 15px; font-weight: 600; }
+.empty { color: #9a9ab0; text-align: center; padding: 32px 0; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>♟ Chess<span>Lens</span></h1>
+  <p>Analyze your Chess.com rapid performance</p>
+</div>
+
+<div class="search">
+  <input type="text" id="usernameInput" placeholder="Enter Chess.com username…">
+  <button id="searchBtn" onclick="doSearch()">Analyze</button>
+</div>
+
+<div id="errorBox" class="error-box" style="display:none"></div>
+<div id="loadingBox" class="loading" style="display:none">
+  <div class="icon pulse">♟</div>
+  <div class="msg" id="loadingMsg">Loading…</div>
+  <div class="sub">Fetching 6 months of games — this may take 20–40 seconds</div>
+</div>
+
+<div id="dashboard" class="dashboard" style="display:none">
+  <div class="cards">
+    <div class="card profile-card">
+      <div id="avatarWrap"></div>
+      <div>
+        <div class="pname" id="profileName"></div>
+        <div id="profileTitle"></div>
+        <div class="pmeta" id="profileMeta"></div>
+      </div>
+    </div>
+    <div class="card"><label>Rapid Rating</label><div class="val green" id="statRating">—</div><div class="sub" id="statBest"></div></div>
+    <div class="card"><label>Win Rate</label><div class="val" id="statWinRate">—</div><div class="sub" id="statGames"></div></div>
+    <div class="card"><label>Record (6mo)</label><div class="val" id="statRecord">—</div><div class="sub">W / L / D</div></div>
+  </div>
+
+  <div class="tabs">
+    <button class="active" onclick="switchTab('rating',this)">📈 Rating</button>
+    <button onclick="switchTab('games',this)">🎮 Games</button>
+    <button onclick="switchTab('openings',this)">♟ Openings</button>
+    <button onclick="switchTab('time',this)">🕐 Time & Day</button>
+  </div>
+
+  <!-- Rating Tab -->
+  <div id="tab-rating" class="panel active">
+    <div class="panel-title" id="chartTitle">Rapid Rating</div>
+    <div class="chart-wrap"><canvas id="ratingChart"></canvas></div>
+    <div class="legend">
+      <span><i class="ldot" style="background:#81b64c"></i>Win</span>
+      <span><i class="ldot" style="background:#e05c4b"></i>Loss</span>
+      <span><i class="ldot" style="background:#888"></i>Draw</span>
+    </div>
+    <div class="streaks" id="streaksSection"></div>
+  </div>
+
+  <!-- Games Tab -->
+  <div id="tab-games" class="panel">
+    <div class="panel-title">Recent Rapid Games</div>
+    <div id="gamesList" class="games-list"></div>
+  </div>
+
+  <!-- Openings Tab -->
+  <div id="tab-openings" class="panel">
+    <div class="open-section"><h3>As White — Your Openings</h3><div id="openWhite"></div></div>
+    <div class="open-section"><h3>As Black — Your Openings</h3><div id="openBlack"></div></div>
+    <div class="open-section"><h3>Opponent Opening Strength Matrix — sorted best to worst</h3><div id="openMatrix"></div></div>
+  </div>
+
+  <!-- Time & Day Tab -->
+  <div id="tab-time" class="panel">
+    <div class="time-grid">
+      <div class="time-section"><h3>Win Rate by Hour of Day</h3><div class="time-chart-wrap"><canvas id="hourChart"></canvas></div></div>
+      <div class="time-section"><h3>Win Rate by Day of Week</h3><div class="time-chart-wrap"><canvas id="dayChart"></canvas></div></div>
+    </div>
+    <div class="time-summary" id="timeSummary"></div>
+  </div>
+</div>
+
+<script>
+const PROXY = "https://chess-proxy-production.up.railway.app/chess";
+const LOSSES = new Set(["checkmated","resigned","timeout","abandoned","lose"]);
+const cat = r => r==="win"?"win":LOSSES.has(r)?"loss":"draw";
+const fmtTs = ts => new Date(ts*1000).toLocaleDateString("en-US",{month:"short",day:"numeric"});
+const fmtYear = ts => new Date(ts*1000).getFullYear();
+const pct = (w,t) => t?Math.round(w/t*100):0;
+const DAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+let charts = {}, currentUser = "", allGames = [], recentGames = [], statsData = null;
+
+async function chessGet(path) {
+  const res = await fetch(`${PROXY}/${path}`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+// PGN: extract opening family name from ECOUrl
+function getOpening(ecoUrl) {
+  if (!ecoUrl) return null;
+  const slug = ecoUrl.split('/').pop();
+  const parts = slug.split('-');
+  const words = [];
+  for (const p of parts) {
+    if (/^\d/.test(p)) break;
+    if (words.length >= 5) break;
+    words.push(p.charAt(0).toUpperCase() + p.slice(1).toLowerCase());
+  }
+  return words.join(' ') || null;
+}
+
+function parsePGN(pgn) {
+  const h = {};
+  if (!pgn) return h;
+  const re = /\[(\w+)\s+"([^"]*)"\]/g;
+  let m;
+  while ((m = re.exec(pgn)) !== null) h[m[1]] = m[2];
+  return h;
+}
+
+function processGames(raw, user) {
+  return raw
+    .filter(g => g.time_class === "rapid")
+    .map(g => {
+      const isW = g.white?.username?.toLowerCase() === user;
+      const me = isW ? g.white : g.black;
+      const opp = isW ? g.black : g.white;
+      const h = parsePGN(g.pgn);
+      return {
+        isWhite: isW,
+        result: cat(me?.result),
+        termination: me?.result,
+        myRating: me?.rating,
+        oppRating: opp?.rating,
+        oppName: opp?.username,
+        opening: getOpening(h.ECOUrl),
+        endTime: g.end_time
+      };
+    })
+    .sort((a,b) => a.endTime - b.endTime);
+}
+
+function calcStreaks(games) {
+  let lW={count:0,start:null,end:null}, lL={count:0,start:null,end:null};
+  let ct=null, cc=0, cs=null;
+  for (const g of games) {
+    if (g.result==='draw'){ct=null;cc=0;continue;}
+    if (g.result===ct){cc++;} else {ct=g.result;cc=1;cs=g.endTime;}
+    if (ct==='win'&&cc>lW.count) lW={count:cc,start:cs,end:g.endTime};
+    if (ct==='loss'&&cc>lL.count) lL={count:cc,start:cs,end:g.endTime};
+  }
+  let cur={type:null,count:0};
+  for (let i=games.length-1;i>=0;i--) {
+    const g=games[i];
+    if (g.result==='draw') break;
+    if (!cur.type){cur={type:g.result,count:1};}
+    else if (cur.type===g.result){cur.count++;}
+    else break;
+  }
+  return {longestWin:lW, longestLoss:lL, current:cur};
+}
+
+function analyzeOpenings(games) {
+  const aW={}, aB={}, mx={};
+  for (const g of games) {
+    if (!g.opening) continue;
+    const k = g.opening;
+    const bk = g.isWhite?'w':g.result==='win'?'w':g.result==='loss'?'l':'d';
+    const bucket = g.isWhite ? aW : aB;
+    if (!bucket[k]) bucket[k]={w:0,l:0,d:0};
+    bucket[k][g.result==='win'?'w':g.result==='loss'?'l':'d']++;
+    if (!g.isWhite) {
+      if (!mx[k]) mx[k]={w:0,l:0,d:0};
+      mx[k][g.result==='win'?'w':g.result==='loss'?'l':'d']++;
+    }
+  }
+  const toArr = (obj, sortBy='total') => Object.entries(obj)
+    .map(([name,r])=>({name,...r,total:r.w+r.l+r.d,wr:pct(r.w,r.w+r.l+r.d)}))
+    .filter(x=>x.total>=2)
+    .sort((a,b)=> sortBy==='wr' ? b.wr-a.wr : b.total-a.total)
+    .slice(0,15);
+  return { asWhite:toArr(aW), asBlack:toArr(aB), matrix:toArr(mx,'wr') };
+}
+
+function analyzeTime(games) {
+  const h=Array.from({length:24},()=>({w:0,l:0,d:0}));
+  const d=Array.from({length:7}, ()=>({w:0,l:0,d:0}));
+  for (const g of games) {
+    const dt=new Date(g.endTime*1000);
+    const k=g.result==='win'?'w':g.result==='loss'?'l':'d';
+    h[dt.getHours()][k]++;
+    d[dt.getDay()][k]++;
+  }
+  return {byHour:h, byDay:d};
+}
+
+function wrColor(wr) {
+  return wr>=58?"#81b64c":wr>=42?"#f0c040":"#e05c4b";
+}
+
+function destroyChart(id) {
+  if (charts[id]){charts[id].destroy();delete charts[id];}
+}
+
+function setLoading(msg) {
+  document.getElementById("loadingBox").style.display=msg?"block":"none";
+  document.getElementById("loadingMsg").textContent=msg||"";
+}
+
+function setError(msg) {
+  const el=document.getElementById("errorBox");
+  el.style.display=msg?"block":"none";
+  el.textContent=msg||"";
+}
+
+function switchTab(name, btn) {
+  document.querySelectorAll(".panel").forEach(p=>p.classList.remove("active"));
+  document.querySelectorAll(".tabs button").forEach(b=>b.classList.remove("active"));
+  document.getElementById(`tab-${name}`).classList.add("active");
+  btn.classList.add("active");
+}
+
+// ─── Render: Rating Chart ────────────────────────────────────────────────────
+function renderRatingChart(games) {
+  const history = games.slice(-60).map((g,i)=>({
+    i:i+1, rating:g.myRating, date:fmtTs(g.endTime), result:g.result
+  })).filter(x=>x.rating);
+  destroyChart('rating');
+  document.getElementById("chartTitle").textContent=`Rapid Rating — Last ${history.length} Games`;
+  if (!history.length) return;
+  const colors=history.map(d=>d.result==="win"?"#81b64c":d.result==="loss"?"#e05c4b":"#888");
+  charts.rating = new Chart(document.getElementById("ratingChart").getContext("2d"),{
+    type:"line",
+    data:{labels:history.map(d=>d.date),datasets:[{data:history.map(d=>d.rating),borderColor:"#81b64c",borderWidth:2,pointBackgroundColor:colors,pointBorderColor:"#1a1d2e",pointBorderWidth:1,pointRadius:4,tension:.1,fill:false}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>{const d=history[ctx.dataIndex];return[`Rating: ${d.rating}`,`Result: ${d.result}`];}}}},
+      scales:{x:{grid:{color:"#ffffff08"},ticks:{color:"#9a9ab0",font:{size:11}}},y:{grid:{color:"#ffffff08"},ticks:{color:"#9a9ab0",font:{size:11}}}}}
+  });
+}
+
+// ─── Render: Streaks ─────────────────────────────────────────────────────────
+function renderStreaks(s) {
+  const fmt = x => x.start?`${fmtTs(x.start)} – ${fmtTs(x.end)}`:"";
+  const cur = s.current;
+  const curTxt = cur.type?`${cur.count} ${cur.type}${cur.count!==1?'s':''} in a row`:"—";
+  const curCls = cur.type==='win'?'green':cur.type==='loss'?'red':'';
+  document.getElementById("streaksSection").innerHTML=`
+    <div class="streak-card"><div class="streak-label">Current Streak</div><div class="streak-val ${curCls}">${curTxt}</div></div>
+    <div class="streak-card"><div class="streak-label">Longest Win Streak</div><div class="streak-val green">${s.longestWin.count?`${s.longestWin.count} wins`:"—"}</div><div class="streak-dates">${fmt(s.longestWin)}</div></div>
+    <div class="streak-card"><div class="streak-label">Longest Loss Streak</div><div class="streak-val red">${s.longestLoss.count?`${s.longestLoss.count} losses`:"—"}</div><div class="streak-dates">${fmt(s.longestLoss)}</div></div>
+  `;
+}
+
+// ─── Render: Games ───────────────────────────────────────────────────────────
+function renderGames() {
+  const el=document.getElementById("gamesList");
+  if (!recentGames.length){el.innerHTML='<div class="empty">No rapid games found.</div>';return;}
+  el.innerHTML=recentGames.map(g=>`
+    <div class="game-row">
+      <div class="game-left">
+        <span style="font-size:18px">${g.isWhite?"♔":"♚"}</span>
+        <div><div class="game-vs">vs ${g.oppName||"?"}</div><div class="game-meta">${fmtTs(g.endTime)} · ${g.termination||""}</div></div>
+      </div>
+      <div class="game-right">
+        <div class="game-rating"><strong>${g.myRating||"?"}</strong> vs ${g.oppRating||"?"}</div>
+        <span class="badge ${g.result}">${g.result.charAt(0).toUpperCase()+g.result.slice(1)}</span>
+      </div>
+    </div>`).join('');
+}
+
+// ─── Render: Openings ────────────────────────────────────────────────────────
+function openingTable(rows, matrixMode=false) {
+  if (!rows.length) return '<div class="empty">Not enough data — need at least 2 games per opening</div>';
+  const hdr = matrixMode ? 'Opponent Opening' : 'Opening';
+  return `<table class="open-table">
+    <thead><tr><th>${hdr}</th><th>Games</th><th>W</th><th>L</th><th>D</th><th>Win %</th></tr></thead>
+    <tbody>${rows.map(r=>`
+      <tr>
+        <td><div class="open-name" title="${r.name}">${r.name}</div></td>
+        <td>${r.total}</td>
+        <td class="green">${r.w}</td><td class="red">${r.l}</td><td class="gray">${r.d}</td>
+        <td><span class="wr-pill" style="background:${wrColor(r.wr)}22;color:${wrColor(r.wr)}">${r.wr}%</span></td>
+      </tr>`).join('')}
+    </tbody></table>`;
+}
+
+function renderOpenings(op) {
+  document.getElementById("openWhite").innerHTML = openingTable(op.asWhite);
+  document.getElementById("openBlack").innerHTML = openingTable(op.asBlack);
+  document.getElementById("openMatrix").innerHTML = openingTable(op.matrix, true);
+}
+
+// ─── Render: Time & Day ──────────────────────────────────────────────────────
+function renderTime(td) {
+  const {byHour, byDay} = td;
+  const hLabels=[], hWR=[], hColors=[], hGames=[];
+  for (let i=0;i<24;i++) {
+    const {w,l,d}=byHour[i], t=w+l+d;
+    if (t<2) continue;
+    hLabels.push(i===0?'12am':i<12?`${i}am`:i===12?'12pm':`${i-12}pm`);
+    const wr=pct(w,t); hWR.push(wr); hColors.push(wrColor(wr)); hGames.push(t);
+  }
+  destroyChart('hour');
+  charts.hour = new Chart(document.getElementById("hourChart").getContext("2d"),{
+    type:'bar',
+    data:{labels:hLabels,datasets:[{data:hWR,backgroundColor:hColors,borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>[`Win rate: ${ctx.raw}%`,`Games: ${hGames[ctx.dataIndex]}`]}}},
+      scales:{x:{grid:{display:false},ticks:{color:"#9a9ab0",font:{size:9}}},y:{grid:{color:"#ffffff08"},min:0,max:100,ticks:{color:"#9a9ab0",font:{size:9},callback:v=>v+'%'}}}}
+  });
+
+  const dWR=[], dColors=[], dGames=[];
+  for (let i=0;i<7;i++) {
+    const {w,l,d}=byDay[i], t=w+l+d;
+    const wr=t>=2?pct(w,t):0;
+    dWR.push(wr); dColors.push(t>=2?wrColor(wr):'#ffffff15'); dGames.push(t);
+  }
+  destroyChart('day');
+  charts.day = new Chart(document.getElementById("dayChart").getContext("2d"),{
+    type:'bar',
+    data:{labels:DAYS,datasets:[{data:dWR,backgroundColor:dColors,borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>[`Win rate: ${ctx.raw}%`,`Games: ${dGames[ctx.dataIndex]}`]}}},
+      scales:{x:{grid:{display:false},ticks:{color:"#9a9ab0",font:{size:11}}},y:{grid:{color:"#ffffff08"},min:0,max:100,ticks:{color:"#9a9ab0",font:{size:9},callback:v=>v+'%'}}}}
+  });
+
+  // Summary
+  const validH = hLabels.map((l,i)=>({l,wr:hWR[i],g:hGames[i]})).filter(x=>x.g>=3);
+  const bestH = validH.reduce((b,x)=>x.wr>b.wr?x:b, {l:'—',wr:0});
+  const worstH = validH.reduce((b,x)=>x.wr<b.wr?x:b, {l:'—',wr:100});
+  const validD = DAYS.map((l,i)=>({l,wr:dWR[i],g:dGames[i]})).filter(x=>x.g>=3);
+  const bestD = validD.reduce((b,x)=>x.wr>b.wr?x:b, {l:'—',wr:0});
+  const worstD = validD.reduce((b,x)=>x.wr<b.wr?x:b, {l:'—',wr:100});
+  document.getElementById("timeSummary").innerHTML=`
+    <div class="time-stat"><div class="time-stat-label">Best Hour</div><div class="time-stat-val green">${bestH.l} (${bestH.wr}%)</div></div>
+    <div class="time-stat"><div class="time-stat-label">Worst Hour</div><div class="time-stat-val red">${worstH.l} (${worstH.wr}%)</div></div>
+    <div class="time-stat"><div class="time-stat-label">Best Day</div><div class="time-stat-val green">${bestD.l} (${bestD.wr}%)</div></div>
+    <div class="time-stat"><div class="time-stat-label">Worst Day</div><div class="time-stat-val red">${worstD.l} (${worstD.wr}%)</div></div>
+  `;
+}
+
+// ─── Main Search ─────────────────────────────────────────────────────────────
+async function doSearch() {
+  const user = document.getElementById("usernameInput").value.trim().toLowerCase();
+  if (!user) return;
+  currentUser = user;
+  document.getElementById("dashboard").style.display="none";
+  setError(null); setLoading("Fetching profile & stats…");
+  document.getElementById("searchBtn").disabled=true;
+
+  try {
+    const [p,s,a] = await Promise.all([
+      chessGet(`player/${user}`),
+      chessGet(`player/${user}/stats`),
+      chessGet(`player/${user}/games/archives`)
+    ]);
+    statsData = s;
+
+    document.getElementById("avatarWrap").innerHTML = p.avatar
+      ? `<img src="${p.avatar}" class="avatar" alt="avatar">`
+      : `<div class="avatar-ph">♟</div>`;
+    document.getElementById("profileName").textContent = p.username;
+    document.getElementById("profileTitle").innerHTML = p.title?`<span class="ptitle">${p.title}</span>`:"";
+    document.getElementById("profileMeta").textContent = `Member since ${fmtYear(p.joined)}`;
+
+    const r=s.chess_rapid;
+    const w=r?.record?.win||0, l=r?.record?.loss||0, d=r?.record?.draw||0, tot=w+l+d;
+    document.getElementById("statRating").textContent=r?.last?.rating||"—";
+    document.getElementById("statBest").textContent=`Best: ${r?.best?.rating||"—"}`;
+    document.getElementById("statWinRate").textContent=tot?`${pct(w,tot)}%`:"—";
+    document.getElementById("statGames").textContent=tot?`${tot.toLocaleString()} total games`:"";
+    document.getElementById("statRecord").textContent=tot?`${w}/${l}/${d}`:"—";
+
+    // Fetch 6 months
+    const urls=(a.archives||[]).slice(-6);
+    let raw=[];
+    for (let i=0;i<urls.length;i++) {
+      setLoading(`Loading game history… (${i+1} of ${urls.length} months)`);
+      try {
+        const path=urls[i].replace("https://api.chess.com/pub/","");
+        const d2=await chessGet(path);
+        raw=[...raw,...(d2.games||[])];
+      } catch {}
+    }
+
+    allGames = processGames(raw, user);
+    recentGames = [...allGames].reverse().slice(0,20);
+
+    renderRatingChart(allGames);
+    renderStreaks(calcStreaks(allGames));
+    renderGames();
+    renderOpenings(analyzeOpenings(allGames));
+    renderTime(analyzeTime(allGames));
+
+    document.getElementById("dashboard").style.display="block";
+  } catch(e) {
+    setError(`Error: ${e.message}`);
+  } finally {
+    setLoading(null);
+    document.getElementById("searchBtn").disabled=false;
+  }
+}
+
+document.getElementById("usernameInput").addEventListener("keydown", e=>{ if(e.key==="Enter") doSearch(); });
+</script>
+</body>
+</html>
