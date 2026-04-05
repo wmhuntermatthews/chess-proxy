@@ -19,7 +19,8 @@ const url = `https://api.chess.com/pub/${[].concat(req.params.path).join('/')}`;
   }
 });
 
-const PORT = process.env.PORT || 3001;
 app.get("/", (req, res) => res.sendFile(path.join(__dirname, "index.html")));
+
+const PORT = process.env.PORT || 3001;
 app.listen(PORT, () => console.log(`✅ Proxy running on port ${PORT}`));
 
